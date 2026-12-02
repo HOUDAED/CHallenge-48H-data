@@ -1,4 +1,38 @@
-# CHallenge-48H-data
+# Pipeline météo × qualité de l'air
+
+> Challenge Data de 48 h · équipe de 3 · Python
+
+**Le problème :** les mesures de pollution et les observations météo viennent de deux réseaux de stations différents. Pour savoir si la météo aggrave la pollution à un endroit donné, il faut d'abord rapprocher les deux.
+
+### Ce que fait le pipeline
+
+```
+Météo-France (SYNOP) ──┐
+                       ├─► nettoyage + normalisation ─► jointure géospatiale ─► indices IPN / IMD / ICAM ─► API REST
+LCSQA (6 polluants) ───┘    + rapports qualité          (≤ 50 km, ± 6 h)                                   (relancé toutes les 60 min)
+```
+
+1. **Ingestion** : observations météo SYNOP 2024-2025 et référentiel des stations (Météo-France), mesures de PM2.5, PM10, NO2, O3, CO et SO2 (LCSQA).
+2. **Nettoyage et normalisation** : lignes sans station ou sans horodatage écartées, valeurs manquantes harmonisées, unités converties (Kelvin → °C…), un rapport qualité par source.
+3. **Jointure géospatiale** : par identifiant de station quand il est commun, sinon vers la station météo la plus proche dans un rayon de 50 km et l'observation la plus proche à ± 6 h.
+4. **Indices** : trois indices de 0 à 100 — pollution normalisée sur les seuils européens (IPN), météo défavorable (IMD), indice composite air-météo (ICAM).
+5. **Exposition** : API REST (`/api/v1/indices`, `/api/v1/stations/{id}`) filtrable par station, ville et période ; un worker relance le pipeline toutes les 60 minutes.
+
+**Stack :** Python · Bash · JSONL · Docker
+
+**Mon rôle :** ingestion météo et pollution, jointure géospatiale, calcul des indices, API et worker horaire.\
+**Équipe :** [corentin-cpp](https://github.com/corentin-cpp) (transformation pollution, déploiement), [agnia-arkange](https://github.com/agnia-arkange) (documentation).
+
+### Lancer le projet
+
+```bash
+pip install -r requirements.txt
+bash scripts/run_step1_meteo.sh        # puis run_step2_pollution.sh … run_step5_api.sh
+```
+
+Le détail de chaque étape (commandes, mapping des champs, formules des indices) est plus bas.
+
+---
 
 ## Step 1 - Recuperer les donnees meteorologiques
 
